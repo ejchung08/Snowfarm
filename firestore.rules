@@ -1,0 +1,37 @@
+rules_version = '2';
+
+// Device data (devices/**) is written by the server with the Admin SDK, which
+// bypasses these rules. Browsers may only read the devices their account has
+// registered, and manage their own registrations.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function ownsDevice(id) {
+      let reg = /databases/$(database)/documents/registrations/$(id);
+      return signedIn() && exists(reg) && get(reg).data.ownerUid == request.auth.uid;
+    }
+
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // which account a device belongs to, plus the name/location shown in the dashboard
+    match /registrations/{deviceId} {
+      // reading an unregistered ID is allowed (it reveals nothing) so the form can check availability
+      allow read: if signedIn() && (resource == null || resource.data.ownerUid == request.auth.uid);
+      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid;
+      allow update: if signedIn() && resource.data.ownerUid == request.auth.uid
+                    && request.resource.data.ownerUid == resource.data.ownerUid;
+    }
+
+    match /devices/{deviceId} {
+      allow read: if ownsDevice(deviceId);
+      allow write: if false;
+      match /{sub=**} {
+        allow read: if ownsDevice(deviceId);
+        allow write: if false;
+      }
+    }
+  }
+}

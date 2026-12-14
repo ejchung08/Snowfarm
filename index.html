@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SnowFarm IQ — A greenhouse that clears its own roof</title>
+<meta name="description" content="SnowFarm IQ is an automated snow-removal system that keeps vinyl greenhouses from collapsing under heavy snow.">
+<meta property="og:title" content="SnowFarm IQ — A greenhouse that clears its own roof">
+<meta property="og:description" content="Ultrasonic sensing, a rail-guided flexible scraper and ESP32 telemetry — built and tested on a real greenhouse frame.">
+<meta property="og:image" content="assets/img/greenhouse-rails.jpg">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#FFFFFF;
+  --bg-2:#E8EEF3;
+  --ice:#E1EDF7;
+  --mint:#DFF0E7;
+  --ink:#0B1215;
+  --ink-2:#4F5B61;
+  --ink-3:#8A959A;
+  --line:#E2E8EC;
+  --accent:#1A7F52;
+  --sans:"Geist",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --gutter:32px;
+  --edge:max(var(--gutter), calc((100vw - 1280px) / 2 + var(--gutter)));
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:17px;line-height:1.6;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+img,video{display:block;max-width:100%}
+a{color:inherit;text-decoration:none}
+figure{margin:0}
+.wrap{max-width:1280px;margin:0 auto;padding:0 var(--gutter)}
+
+/* nav */
+.nav{position:fixed;inset:0 0 auto 0;z-index:50;background:rgba(255,255,255,.86);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid transparent;transition:border-color .3s}
+.nav.scrolled{border-color:var(--line)}
+.nav .wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;letter-spacing:-.035em;line-height:1}
+.logo svg{width:26px;height:26px;flex:none;transition:transform .3s}
+.logo:hover svg{transform:rotate(-6deg)}
+.logo .iq{margin-left:5px;color:var(--accent)}
+.nav ul{display:flex;gap:34px;list-style:none;margin:0;padding:0;font-size:15.5px;font-weight:500;color:#26323A}
+.nav ul a{transition:color .2s}
+.nav ul a:hover{color:var(--accent)}
+
+/* type */
+.label{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12px;letter-spacing:.06em;color:var(--accent);text-transform:uppercase;margin-bottom:20px}
+.label::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+h1,h2,h3{font-weight:600;margin:0;letter-spacing:-.035em}
+h1{font-size:clamp(36px,4.4vw,58px);line-height:1.04}
+h1 .mute,h2 .mute{color:var(--ink-3)}
+h2{font-size:clamp(32px,3.6vw,52px);line-height:1.06}
+h3{font-size:19px;letter-spacing:-.015em;line-height:1.3}
+p{margin:0}
+.body{color:var(--ink-2);max-width:560px}
+.body + .body{margin-top:18px}
+.sec-head{margin-bottom:56px}
+.sec-head .body{margin-top:20px}
+.cap{display:flex;justify-content:space-between;gap:16px;margin-top:12px;font-family:var(--mono);font-size:12px;color:var(--ink-3)}
+.cap span:last-child:not(:first-child){white-space:nowrap}
+.shot{width:100%;object-fit:cover;border-radius:8px;background:var(--bg-2)}
+
+/* sections */
+section{padding:120px 0;position:relative}
+.s-ice{background:var(--ice)}
+.s-mint{background:var(--mint)}
+.split{display:grid;grid-template-columns:repeat(12,1fr);gap:var(--gutter);align-items:center}
+.split .l{grid-column:1 / span 6}
+.split .r{grid-column:8 / span 5}
+
+/* hero */
+.hero{padding:128px 0 96px;background:linear-gradient(180deg,#DCEAF5 0%,#EAF2F9 100%)}
+.hero-grid{display:flex;align-items:center;justify-content:center;gap:clamp(48px,6vw,96px)}
+.hero-text{flex:0 1 600px;min-width:0}
+.hero-text .lead{margin-top:28px;font-size:18px;line-height:1.6;color:var(--ink-2);max-width:520px}
+.btns{display:flex;flex-wrap:wrap;gap:12px;margin-top:36px}
+.btn{display:inline-flex;align-items:center;gap:10px;height:50px;padding:0 22px;border-radius:12px;font-size:15px;font-weight:500;letter-spacing:-.01em;transition:transform .25s,box-shadow .25s,background .25s,border-color .25s}
+.btn:hover{transform:translateY(-2px)}
+.btn.primary{background:var(--ink);color:#fff;padding-left:14px;box-shadow:0 1px 0 rgba(255,255,255,.12) inset,0 8px 24px -10px rgba(11,18,21,.5)}
+.btn.primary:hover{background:#16242A;box-shadow:0 1px 0 rgba(255,255,255,.12) inset,0 14px 30px -12px rgba(11,18,21,.55)}
+.btn .play{width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.14);position:relative;flex:none}
+.btn .play::after{content:"";position:absolute;left:10px;top:8px;border-left:8px solid #fff;border-top:5px solid transparent;border-bottom:5px solid transparent}
+.btn.frost{color:var(--ink);background:rgba(255,255,255,.55);border:1px solid rgba(11,18,21,.1);backdrop-filter:blur(10px) saturate(1.4);-webkit-backdrop-filter:blur(10px) saturate(1.4);box-shadow:0 1px 0 #fff inset,0 6px 20px -12px rgba(60,100,130,.35)}
+.btn.frost:hover{background:rgba(255,255,255,.85);border-color:rgba(11,18,21,.18)}
+.btn .arr{transition:transform .25s}
+.btn.frost:hover .arr{transform:translateX(3px)}
+.hero-img{flex:none;max-width:100%}
+.hero-img video{display:block;height:min(calc(100vh - 200px),600px);min-height:440px;width:auto;max-width:100%;aspect-ratio:4/5;object-fit:cover;object-position:50% 0;border-radius:8px;background:var(--bg-2)}
+
+/* challenge */
+.quad{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.quad img{aspect-ratio:4/3}
+.compare{margin-top:36px;width:100%;border-collapse:collapse;font-size:15px}
+.compare th{font-family:var(--mono);font-weight:400;font-size:12px;text-transform:uppercase;color:var(--ink-3);text-align:left;padding:0 0 12px}
+.compare td{padding:16px 0;border-top:1px solid rgba(11,18,21,.1);vertical-align:top}
+.compare td:first-child{font-weight:500;width:42%;padding-right:24px}
+.compare td:last-child{color:var(--ink-2)}
+.compare tr.ours td{border-top:1px solid var(--ink);color:var(--ink)}
+.compare tr.ours td:first-child{color:var(--accent)}
+
+/* how */
+.steps{list-style:none;margin:0;padding:0}
+.steps li{display:grid;grid-template-columns:52px 1fr;gap:12px;padding:22px 0;border-top:1px solid var(--line)}
+.steps li:last-child{border-bottom:1px solid var(--line)}
+.steps .n{font-family:var(--mono);font-size:13px;color:var(--accent);padding-top:4px}
+.steps h3{margin-bottom:6px}
+.steps p{color:var(--ink-2);font-size:16px}
+.steps code{font-family:var(--mono);font-size:.9em;background:var(--bg-2);padding:1px 6px;border-radius:4px}
+.how-img img{aspect-ratio:4/5;max-height:620px}
+
+/* prototype */
+.proto-main img{aspect-ratio:4/5;max-height:640px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:40px}
+.pair img{aspect-ratio:4/5}
+
+/* telemetry */
+.tele-note{margin:0 0 24px;font-size:14px;line-height:1.55;color:var(--ink-3);max-width:440px}
+.tele{list-style:none;margin:32px 0 28px;padding:0;max-width:420px}
+.tele li{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid var(--line);font-size:15px}
+.tele li:last-child{border-bottom:1px solid var(--line)}
+.tele li b{font-weight:500}
+.tele li span{color:var(--ink-3)}
+.text-link{font-size:15px;font-weight:500;border-bottom:1px solid var(--ink);padding-bottom:2px}
+.text-link:hover{color:var(--accent);border-color:var(--accent)}
+.split .dash-pair{grid-column:7 / span 6}
+.dash-pair{position:relative;padding-bottom:24%}
+.phone-shot{position:absolute;left:-6%;bottom:0;width:29%;padding:6px;border-radius:28px;background:#0E1518;box-shadow:0 30px 60px -28px rgba(11,18,21,.55)}
+.phone-shot img{display:block;width:100%;aspect-ratio:390/844;object-fit:cover;object-position:top;border-radius:22px;background:#fff}
+.dash-shot{display:block;border-radius:12px;overflow:hidden;border:1px solid var(--line);box-shadow:0 24px 50px -36px rgba(11,18,21,.35);background:var(--bg-2)}
+.dash-shot img{width:100%;aspect-ratio:8/5;object-fit:cover;object-position:top;transition:transform .8s cubic-bezier(.2,.7,.2,1)}
+.dash-shot:hover img{transform:scale(1.02)}
+
+/* hardware */
+.hw-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.hw-grid img{aspect-ratio:1/1}
+.spec h3{font-size:26px;letter-spacing:-.03em;margin-bottom:14px}
+.spec dl{margin:32px 0 0;font-size:15px}
+.spec dl div{display:grid;grid-template-columns:1fr auto;gap:16px;padding:14px 0;border-top:1px solid rgba(11,18,21,.1)}
+.spec dl div:last-child{border-bottom:1px solid rgba(11,18,21,.1)}
+.spec dt{font-weight:500}
+.spec dt small{display:block;font-weight:400;color:var(--ink-3);font-size:13px;margin-top:2px}
+.spec dd{margin:0;font-family:var(--mono);font-size:13px;color:var(--ink-2)}
+
+/* build log: 3 x 2 grid */
+.log-head{margin-bottom:48px}
+.log-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:48px 28px}
+.card img{aspect-ratio:4/3}
+.card .ph{font-family:var(--mono);font-size:12px;color:var(--accent);text-transform:uppercase;margin:18px 0 6px}
+.card p{color:var(--ink-2);font-size:15px;margin-top:8px}
+
+/* demo */
+.vids{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.vids video{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:8px;background:var(--bg-2)}
+
+/* contact */
+.email{display:inline-flex;align-items:center;gap:10px;margin-top:32px;font-size:clamp(18px,1.9vw,24px);font-weight:500;letter-spacing:-.02em;border-bottom:1px solid var(--ink);padding-bottom:6px;transition:gap .2s,color .2s}
+.email:hover{gap:14px;color:var(--accent)}
+
+footer{border-top:1px solid var(--line);padding:28px 0 40px;font-size:13px;color:var(--ink-3)}
+footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+
+/* snowfall drifts over the section backgrounds, under the nav */
+#snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:30}
+
+/* reveal */
+.rv{opacity:0;transform:translateY(16px);transition:opacity .9s cubic-bezier(.2,.7,.2,1),transform .9s cubic-bezier(.2,.7,.2,1)}
+.rv.in{opacity:1;transform:none}
+
+/* responsive */
+@media (max-width:960px){
+  .log-grid{grid-template-columns:repeat(2,1fr);gap:40px 20px}
+  section{padding:96px 0}
+  .split .l,.split .r,.split .dash-pair{grid-column:1 / -1}
+  .phone-shot{left:-1%}
+  .split .r{margin-top:40px}
+  .hero-grid{flex-direction:column;align-items:stretch;gap:24px}
+  .hero-text{flex:none}
+  .hero-img{align-self:center}
+  .hero-img video{height:auto;width:100%;min-height:0}
+  .vids{grid-template-columns:1fr 1fr}
+}
+@media (max-width:640px){
+  :root{--gutter:16px}
+  body{font-size:16px}
+  .nav ul{display:none}
+  .hero{padding:112px 0 72px}
+  h1{font-size:clamp(30px,9vw,36px)}
+  h2{font-size:clamp(28px,8vw,34px)}
+  .hero-text .lead{font-size:17px}
+  section{padding:80px 0}
+  .sec-head{margin-bottom:36px}
+  .quad,.hw-grid,.pair,.vids{gap:10px}
+  .log-grid{grid-template-columns:1fr;gap:36px}
+  .phone-shot{padding:4px;border-radius:18px}
+  .phone-shot img{border-radius:14px}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .rv{opacity:1;transform:none;transition:none}
+}
+</style>
+</head>
+<body>
+
+<nav class="nav" id="nav">
+  <div class="wrap">
+    <a href="#top" class="logo" aria-label="SnowFarm IQ home">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="15" fill="#0B1215"/><path d="M14.5 48V38a17.5 14 0 0 1 35 0v10" fill="none" stroke="#FBFCFC" stroke-width="5" stroke-linecap="round"/><path d="M11 48h42" stroke="#FBFCFC" stroke-width="5" stroke-linecap="round"/><path d="M21 14h22" stroke="#2FB574" stroke-width="5" stroke-linecap="round"/></svg>
+      <span>SnowFarm<span class="iq">IQ</span></span>
+    </a>
+    <ul>
+      <li><a href="#challenge">Challenge</a></li>
+      <li><a href="#how">How it works</a></li>
+      <li><a href="#hardware">Hardware</a></li>
+      <li><a href="#demo">Demo</a></li>
+      <li><a href="#contact">Contact</a></li>
+      <li><a href="dashboard/">Dashboard</a></li>
+    </ul>
+  </div>
+</nav>
+
+<canvas id="snow" aria-hidden="true"></canvas>
+
+<main id="top">
+
+<header class="hero">
+  <div class="wrap">
+    <div class="hero-grid">
+      <div class="hero-text">
+        <div class="label rv">Smart greenhouse collapse prevention</div>
+        <h1 class="rv">When snow piles up,<br><span class="mute">the roof clears itself.</span></h1>
+        <p class="lead rv">An automated snow-removal system for vinyl greenhouses. When snow on the roof reaches a set depth, a flexible scraper sweeps it off — before the load can bend the frame.</p>
+        <div class="btns rv">
+          <a href="#demo" class="btn primary"><span class="play" aria-hidden="true"></span>Watch the demo</a>
+          <a href="#how" class="btn frost">How it works <span class="arr" aria-hidden="true">→</span></a>
+        </div>
+      </div>
+      <figure class="hero-img rv">
+        <video src="assets/video/main-sweep.mp4" poster="assets/video/main-sweep-poster.jpg" autoplay muted loop playsinline preload="auto" aria-label="The scraper and sensor sweeping cotton snow along the prototype greenhouse roof"></video>
+        <figcaption class="cap"><span>Prototype test — cotton snow sweep</span><span>Video</span></figcaption>
+      </figure>
+    </div>
+  </div>
+</header>
+
+<!-- CHALLENGE -->
+<section id="challenge" class="s-ice">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <div class="label">The challenge</div>
+      <h2>Snow is a <span class="mute">structural load.</span></h2>
+    </div>
+    <div class="split">
+      <figure class="l rv">
+        <div class="quad">
+          <img class="shot" src="assets/img/collapse-1.jpg" alt="Vinyl greenhouse frames crushed flat under heavy snow" loading="lazy">
+          <img class="shot" src="assets/img/collapse-2.jpg" alt="Inside a greenhouse whose roof gave way, crops buried in snow" loading="lazy">
+          <img class="shot" src="assets/img/collapse-3.jpg" alt="Torn vinyl hanging from bent greenhouse arches after snowfall" loading="lazy">
+          <img class="shot" src="assets/img/collapse-4.jpg" alt="Collapsed greenhouse roof between rows of snow-covered greenhouses" loading="lazy">
+        </div>
+        <figcaption class="cap"><span>Greenhouses collapsed under snow load</span></figcaption>
+      </figure>
+      <div class="r rv">
+        <p class="body">In heavy-snow regions, snow on a greenhouse roof keeps adding weight. Once it passes what the frame can carry, the structure bends, deforms or collapses — taking a season of crops and a farmer's income with it.</p>
+        <p class="body">The usual fixes each trade the problem for something else: energy, labour or money.</p>
+        <table class="compare">
+          <thead><tr><th>Method</th><th>Cost of it</th></tr></thead>
+          <tbody>
+            <tr><td>Heating wires</td><td>Burn energy all winter long.</td></tr>
+            <tr><td>Manual removal</td><td>Continuous labour, often mid-storm.</td></tr>
+            <tr><td>Structural reinforcement</td><td>Expensive to install and to maintain.</td></tr>
+            <tr class="ours"><td>SnowFarm IQ</td><td>Moves only when the roof needs it, retrofits existing beams, and reports remotely.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW -->
+<section id="how">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <div class="label">How it works</div>
+      <h2>From a reading <span class="mute">to a clear roof.</span></h2>
+    </div>
+    <div class="split">
+      <figure class="l how-img rv">
+        <img class="shot" src="assets/img/greenhouse-front.jpg" alt="Prototype greenhouse with the rail and scraper on its roof" loading="lazy">
+        <figcaption class="cap"><span>Rail and scraper on the prototype roof</span></figcaption>
+      </figure>
+      <ol class="steps r rv">
+        <li><div class="n">01</div><div><h3>Detect</h3><p>Snow builds up to the ultrasonic sensor's threshold distance and its state flips to <code>True</code>. While the roof is clear, it stays <code>False</code>.</p></div></li>
+        <li><div class="n">02</div><div><h3>Sweep</h3><p>The stepper motor drives the flexible wire scraper along three LM guide rails, pushing snow off the roof.</p></div></li>
+        <li><div class="n">03</div><div><h3>Stop</h3><p>The frame reaches the end of the roof and hits the end-stop switch. The motor stops at once and goes into standby.</p></div></li>
+        <li><div class="n">04</div><div><h3>Wait and report</h3><p>It waits for the sensor on the opposite side to trigger. Meanwhile the ESP32 sends operating time, status and clean count to the web.</p></div></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- PROTOTYPE -->
+<section id="prototype" class="s-mint">
+  <div class="wrap split">
+    <figure class="l proto-main rv">
+      <img class="shot" src="assets/img/greenhouse-rails.jpg" alt="Finished prototype: three scraper rods running along the greenhouse roof on guide rails" loading="lazy">
+      <figcaption class="cap"><span>Finished prototype on the test frame</span></figcaption>
+    </figure>
+    <div class="r rv">
+      <div class="label">Prototype</div>
+      <h2>Up close.</h2>
+      <p class="body" style="margin-top:20px">A carriage on the rail holds three flexible scraper rods, and ultrasonic sensors sit in printed mounts on the roof frame. The stepper is driven until the end-stop is physically hit, so lost steps from slope or load never break the cycle.</p>
+      <div class="pair">
+        <figure><img class="shot" src="assets/img/rail-scraper.jpg" alt="Carriage on an LM guide rail holding three flexible scraper rods" loading="lazy"><figcaption class="cap"><span>Carriage, three rods</span></figcaption></figure>
+        <figure><img class="shot" src="assets/img/ultrasonic-sensor.jpg" alt="Ultrasonic sensor in a printed mount on the roof frame" loading="lazy"><figcaption class="cap"><span>Ultrasonic sensor</span></figcaption></figure>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TELEMETRY -->
+<section id="telemetry">
+  <div class="wrap split">
+    <div class="l tele-text rv">
+      <div class="label">Web monitoring</div>
+      <h2>Checked from a phone, <span class="mute">not a ladder.</span></h2>
+      <ul class="tele">
+        <li><b>Operating time</b><span>When it ran</span></li>
+        <li><b>Device status</b><span>Online, sweeping or standby</span></li>
+        <li><b>Clean cycles</b><span>Sweeps per storm</span></li>
+      </ul>
+      <p class="tele-note">Snowfall on the dashboard comes from the U.S. National Weather Service (NWS) for each greenhouse’s location. The roof sensors only detect when snow reaches a set height.</p>
+      <a class="text-link" href="dashboard/">Open the dashboard →</a>
+    </div>
+    <div class="r dash-pair rv">
+      <a class="dash-shot" href="dashboard/" aria-label="Open the dashboard">
+        <img src="assets/img/dashboard-screen.jpg" alt="SnowFarm IQ dashboard on a computer: today's snowfall forecast, clearing runs and a 14-day chart" loading="lazy">
+      </a>
+      <a class="phone-shot" href="dashboard/" tabindex="-1">
+        <img src="assets/img/dashboard-mobile.jpg" alt="The same dashboard on a phone" loading="lazy">
+      </a>
+    </div>
+  </div>
+</section>
+
+<!-- HARDWARE -->
+<section id="hardware" class="s-ice">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <div class="label">Hardware</div>
+      <h2>Small parts, <span class="mute">one job.</span></h2>
+    </div>
+    <div class="split">
+      <figure class="l rv">
+        <div class="hw-grid">
+          <img class="shot" src="assets/img/hw-drive-head.jpg" alt="3D-printed drive head with timing belt and end-stop switch" loading="lazy">
+          <img class="shot" src="assets/img/hw-rail-sensor.jpg" alt="Rail end with belt pulley and limit switch mount" loading="lazy">
+          <img class="shot" src="assets/img/hw-esp32.jpg" alt="ESP32 board and wiring inside the control enclosure" loading="lazy">
+          <img class="shot" src="assets/img/hw-wiring-roof.jpg" alt="Sensor wiring routed along the greenhouse roof frame" loading="lazy">
+        </div>
+      </figure>
+      <div class="spec r rv">
+        <h3>ESP32 microcontroller</h3>
+        <p class="body">Sensor input, motor output and Wi-Fi telemetry all run on one board. Clearing the roof needs only power; the network is there for watching it.</p>
+        <dl>
+          <div><dt>Ultrasonic sensors<small>Detect snow reaching a set height at each end of the roof</small></dt><dd>× 2</dd></div>
+          <div><dt>End-stop limit switches<small>Physical contact at both travel limits</small></dt><dd>× 2</dd></div>
+          <div><dt>Stepper motor &amp; driver<small>Pushes and pulls the scraper via timing belt</small></dt><dd>× 1</dd></div>
+          <div><dt>LM guide rails<small>Stable linear travel along the roof</small></dt><dd>× 3</dd></div>
+          <div><dt>Flexible wire scraper<small>Adapts to curved roofs</small></dt><dd>× 1</dd></div>
+          <div><dt>Power supply<small>Stable power for sensors and actuators</small></dt><dd>× 1</dd></div>
+        </dl>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- BUILD LOG -->
+<section id="build" class="s-mint">
+  <div class="wrap">
+    <div class="log-head rv">
+      <div class="label">Build log</div>
+      <h2>Documented <span class="mute">every step.</span></h2>
+    </div>
+    <div class="log-grid rv">
+      <article class="card"><img class="shot" src="assets/img/cad-design.jpg" alt="Modelling parts in CAD on a laptop" loading="lazy"><div class="ph">Step 01</div><h3>Design &amp; modelling</h3><p>Modelled the drive head, carriages and sensor mounts in CAD before printing anything.</p></article>
+      <article class="card"><img class="shot" src="assets/img/assembly-frame.jpg" alt="Mounting hardware to the top of the greenhouse frame" loading="lazy"><div class="ph">Step 02</div><h3>Frame assembly</h3><p>Assembled the miniature vinyl greenhouse used as the test bed.</p></article>
+      <article class="card"><img class="shot" src="assets/img/assembly-drill.jpg" alt="Drilling a printed mount for the frame" loading="lazy"><div class="ph">Step 03</div><h3>Rails &amp; mounts</h3><p>Fixed the guide rails and printed mounts to the upper support beams.</p></article>
+      <article class="card"><img class="shot" src="assets/img/control-box.jpg" alt="Wiring inside the control enclosure" loading="lazy"><div class="ph">Step 04</div><h3>Controller wiring</h3><p>Wired the ESP32, motor driver and power supply into one enclosure.</p></article>
+      <article class="card"><img class="shot" src="assets/img/greenhouse-side.jpg" alt="Greenhouse frame with sensors and wiring installed" loading="lazy"><div class="ph">Step 05</div><h3>Sensors on the roof</h3><p>Mounted an ultrasonic sensor at each end and routed the wiring along the frame.</p></article>
+      <article class="card"><img class="shot" src="assets/img/wiring-test.jpg" alt="Testing wiring with a multimeter beside the greenhouse" loading="lazy"><div class="ph">Step 06</div><h3>Testing</h3><p>Checked every connection with a multimeter, then ran the full loop: detect, sweep, stop, report.</p></article>
+    </div>
+  </div>
+</section>
+
+<!-- DEMO -->
+<section id="demo">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <div class="label">Demo</div>
+      <h2>See it move.</h2>
+      <p class="body">The drive, the carriage and the scraper running on the bench and on the prototype frame.</p>
+    </div>
+    <div class="vids">
+      <figure class="rv"><video data-src="assets/video/drive-test-23.mp4" poster="assets/video/drive-test-23-poster.jpg" muted loop playsinline preload="none" aria-label="Bench test of the stepper drive and carriage"></video><figcaption class="cap"><span>Bench test — drive head</span></figcaption></figure>
+      <figure class="rv"><video data-src="assets/video/sensor-trigger.mp4" poster="assets/video/sensor-trigger-poster.jpg" muted loop playsinline preload="none" aria-label="Scraper carriage travelling along the greenhouse frame"></video><figcaption class="cap"><span>Travel along the frame</span></figcaption></figure>
+      <figure class="rv"><video data-src="assets/video/carriage-closeup.mp4" poster="assets/video/carriage-closeup-poster.jpg" muted loop playsinline preload="none" aria-label="Close-up of the carriage and limit switch on the rail"></video><figcaption class="cap"><span>Carriage close-up</span></figcaption></figure>
+      <figure class="rv"><video data-src="assets/video/roof-rails.mp4" poster="assets/video/roof-rails-poster.jpg" muted loop playsinline preload="none" aria-label="Rails and scraper rods on the greenhouse roof seen from above"></video><figcaption class="cap"><span>Roof rails from above</span></figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- CONTACT -->
+<section id="contact" class="s-ice">
+  <div class="wrap rv">
+    <div class="label">Contact</div>
+    <h2>Questions about the project? <span class="mute">Get in touch.</span></h2>
+    <a class="email" href="mailto:echung28@missporters.org">echung28@missporters.org <span>↗</span></a>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>SnowFarm IQ — Smart Greenhouse Collapse Prevention System</div>
+    <div>A project by Ejin Chung</div>
+  </div>
+</footer>
+
+<script>
+(() => {
+  const nav = document.getElementById('nav');
+  const onScroll = () => nav.classList.toggle('scrolled', scrollY > 10);
+  addEventListener('scroll', onScroll, {passive:true}); onScroll();
+
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+  }), {threshold:.1, rootMargin:'0px 0px -40px 0px'});
+  document.querySelectorAll('.rv').forEach(el => io.observe(el));
+
+  // demo videos load and play only while on screen
+  const vio = new IntersectionObserver(es => es.forEach(({target: v, isIntersecting}) => {
+    if (isIntersecting) { if (!v.src) v.src = v.dataset.src; v.play().catch(() => {}); }
+    else v.pause();
+  }), {threshold:.25});
+  document.querySelectorAll('video[data-src]').forEach(v => vio.observe(v));
+
+  // gentle snowfall over the page
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const cv = document.getElementById('snow'), cx = cv.getContext('2d');
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  const sprite = (r, a) => {
+    const c = document.createElement('canvas'), n = Math.ceil(r*2 + 4);
+    c.width = c.height = n * dpr;
+    const g = c.getContext('2d'); g.scale(dpr, dpr); g.translate(n/2, n/2);
+    g.strokeStyle = `rgba(110,140,160,${a})`; g.lineWidth = Math.max(1, r/7); g.lineCap = 'round';
+    for (let i = 0; i < 6; i++) {
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -r);
+      g.moveTo(0, -r*.55); g.lineTo(-r*.25, -r*.78);
+      g.moveTo(0, -r*.55); g.lineTo(r*.25, -r*.78);
+      g.stroke(); g.rotate(Math.PI/3);
+    }
+    return {c, n};
+  };
+  const sprites = [sprite(4, .32), sprite(6, .26), sprite(8, .2), sprite(11, .14)];
+  let W, H, flakes = [];
+  const make = (y) => {
+    const k = Math.floor(Math.random()*sprites.length);
+    return { x: Math.random()*W, y: y ?? Math.random()*H, k,
+      v: .25 + k*.12 + Math.random()*.2, sway: Math.random()*Math.PI*2,
+      rot: Math.random()*Math.PI, spin: (Math.random() - .5) * .006 };
+  };
+  const size = () => {
+    const wChanged = innerWidth !== W;
+    W = innerWidth; H = innerHeight;
+    cv.width = W*dpr; cv.height = H*dpr; cx.setTransform(dpr,0,0,dpr,0,0);
+    // mobile address-bar resizes only change height; keep the flakes in place then
+    if (wChanged) flakes = Array.from({length: Math.round(Math.min(48, W*H/30000))}, () => make());
+  };
+  const tick = () => {
+    cx.clearRect(0,0,W,H);
+    for (const f of flakes) {
+      f.y += f.v; f.sway += .01; f.x += Math.sin(f.sway)*.3; f.rot += f.spin;
+      if (f.y > H + 20) Object.assign(f, make(-20));
+      const {c, n} = sprites[f.k];
+      cx.save(); cx.translate(f.x, f.y); cx.rotate(f.rot);
+      cx.drawImage(c, -n/2, -n/2, n, n); cx.restore();
+    }
+    requestAnimationFrame(tick);
+  };
+  size(); tick();
+  addEventListener('resize', size);
+})();
+</script>
+</body>
+</html>
